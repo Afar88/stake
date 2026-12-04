@@ -1,5 +1,15 @@
 # stake
 
+## How to test in 2 minutes
+
+1. Open the live app: [Stake](https://afar88.github.io/stake/) (a single page, `docs/index.html`, no build step).
+2. Connect a wallet on **Base Sepolia** (the page offers to switch networks). Get test ETH from any Base Sepolia faucet.
+3. Create a goal with 0.00001 ETH and 5-minute "weeks", and set a friend's address (or a second wallet) as the referee, plus any penalty wallet.
+4. Skip a confirm and watch Reactive forfeit that week's slice, then release the rest at the end, with no one pressing buttons.
+5. Use **Disconnect** next to your address to sign out or switch wallets.
+
+To run the contracts locally: install [Foundry](https://getfoundry.sh) (`curl -L https://foundry.paradigm.xyz | bash && foundryup`), then `forge build && forge test` (48 tests, no keys or `.env` needed).
+
 ## For the judges
 
 **What it is:** Stake is a personal commitment vault. You lock a little ETH behind a goal ("Run 3 times a week"), a friend confirms each week, and Reactive automatically forfeits a slice for every missed week and releases the rest at the end. No server, no one pressing buttons.
@@ -23,8 +33,6 @@
 
 **Measured speed:** Base event mirrored on Lasna in 0 to 2 s; callback lands back on Base in 1 to 2 s; the weekly check runs on Reactive's cron.
 
-**Try it in 2 minutes:** Open [Stake](https://afar88.github.io/stake/) with a Base Sepolia wallet, create a goal with 0.00001 ETH and 5-minute "weeks", skip a confirm, and watch the forfeit and release happen on their own.
-
 **Demo video:** [Watch the demo](https://youtube.com/shorts/l13Ax7nwKA4)
 
 **Testnet only.** Built for the Reactive Omni Buildathon (DoraHacks, "Set It and Forget It").
@@ -39,6 +47,7 @@ I set weekly goals and drop them by week two. Putting money on the line, with a 
 2. Write the goal in a few words, fill in the referee, the penalty wallet, the number of weeks and the stake, and lock it. The goal line is stored on-chain so owner and referee agree on what counts.
 3. The referee confirms each week from the same page.
 4. Miss a week and that week's slice goes to the penalty wallet. Finish the goal and the rest comes back.
+5. Tap **Disconnect** next to your address to sign out; Stake also asks the wallet to drop its access where supported (MetaMask).
 
 ## Screenshots
 

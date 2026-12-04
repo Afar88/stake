@@ -63,6 +63,9 @@
   }
   button:disabled { background: var(--navy3); color: var(--dim); cursor: default; }
   button.ghost { background: transparent; border: 1px solid var(--red); color: var(--red); }
+  .acctrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .acctrow #acct { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+  button.small { display: inline-block; width: auto; margin-top: 0; min-height: 36px; padding: 6px 14px; font-size: 14px; }
   .periodrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .periodbtn { flex: 1 1 60px; padding: 12px 4px; font-size: 16px; line-height: 1.2; background: var(--navy); border: 2px solid var(--dim); color: var(--dim); border-radius: 10px; min-height: 0; margin-top: 6px; }
   .periodbtn.on { border-color: var(--red); color: #fff; background: var(--navy2); }
@@ -210,7 +213,10 @@
   </div>
 
   <div class="card">
-    <div id="acct" class="muted mono">Wallet not connected</div>
+    <div class="acctrow">
+      <div id="acct" class="muted mono">Wallet not connected</div>
+      <button id="disconnect" class="ghost small" style="display:none" aria-label="Disconnect wallet">Disconnect</button>
+    </div>
     <div id="net" class="muted" style="font-size:12px"></div>
     <button id="connect">Connect wallet</button>
     <button id="switchnet" class="ghost" style="display:none">Switch to Base Sepolia</button>
@@ -334,6 +340,7 @@ const EV_NAMES = {
 const LEGACY_CUTOFF = 3; // goals below this id collapse under "Show older goals"
 
 let provider, signer, account;
+let connGen = 0; // bumped on disconnect so in-flight goal loads don't repaint a stale wallet
 let evIndex = {}; // goalId -> decoded events, refreshed with the proof scan
 
 const $ = id => document.getElementById(id);
@@ -510,6 +517,7 @@ async function connect() {
     signer = await provider.getSigner();
     account = await signer.getAddress();
     $("acct").textContent = short(account);
+    $("disconnect").style.display = "inline-block";
     const net = await provider.getNetwork();
     $("net").textContent = "chain " + net.chainId;
     if (Number(net.chainId) !== CHAIN_ID) {
@@ -528,6 +536,38 @@ async function connect() {
   }
 }
 
+// Injected wallets (MetaMask etc.) can't be force-disconnected by a page, so we
+// reset the app to its signed-out state and ask the wallet to drop this site's
+// account permission (EIP-2255 wallet_revokePermissions) where supported.
+// Stake keeps no wallet state in localStorage/sessionStorage, so there is nothing else to clear.
+function resetToDisconnected() {
+  connGen++;
+  goalsLoading = false;
+  provider = undefined; signer = undefined; account = undefined;
+  $("acct").textContent = "Wallet not connected";
+  $("net").textContent = "";
+  $("netwarn").textContent = "";
+  $("switchnet").style.display = "none";
+  $("disconnect").style.display = "none";
+  const btn = $("connect");
+  btn.textContent = "Connect wallet";
+  btn.disabled = false;
+  $("goals").innerHTML = '<div class="muted">Connect a wallet first.</div>';
+  $("oldergoals").replaceChildren();
+  $("oldertoggle").style.display = "none";
+  $("createmsg").textContent = "";
+}
+
+async function disconnectWallet() {
+  resetToDisconnected();
+  if (!window.ethereum) return;
+  try {
+    await window.ethereum.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+  } catch (e) {
+    // Older wallets don't support revoking; the app is already signed out.
+  }
+}
+
 async function onSwitchNet() {
   try {
     await addAndSwitchNetwork();
@@ -538,6 +578,7 @@ async function onSwitchNet() {
     signer = await provider.getSigner();
     account = await signer.getAddress();
     const net = await provider.getNetwork();
+    $("disconnect").style.display = "inline-block";
     if (Number(net.chainId) === CHAIN_ID) {
       $("switchnet").style.display = "none";
       $("netwarn").textContent = "";
@@ -565,6 +606,7 @@ let goalsLoading = false;
 async function loadGoals() {
   if (!signer || goalsLoading) return;
   goalsLoading = true;
+  const gen = connGen;
   const el = $("goals");
   if (!el.children.length) el.innerHTML = '<div class="muted">Loading…</div>';
   try {
@@ -580,6 +622,7 @@ async function loadGoals() {
         mine.push([i, g, text]);
       }
     }
+    if (gen !== connGen) return;
     if (!mine.length) { el.innerHTML = '<div class="card muted">No goals yet. Lock your first stake above.</div>'; return; }
     const fresh = document.createDocumentFragment();
     const older = document.createDocumentFragment();
@@ -600,6 +643,7 @@ async function loadGoals() {
       toggle.style.display = "none";
     }
   } catch (e) {
+    if (gen !== connGen) return;
     el.innerHTML = '<div class="card muted">Could not read goals — wrong network?</div>';
   } finally {
     goalsLoading = false;
@@ -716,6 +760,7 @@ function renderGoal(id, g, now, text) {
 }
 
 $("connect").onclick = connect;
+$("disconnect").onclick = disconnectWallet;
 $("switchnet").onclick = onSwitchNet;
 $("refresh").onclick = (e) => { e.preventDefault(); loadGoals(); };
 $("makegoal").onclick = () => { document.getElementById("newgoal").scrollIntoView({ behavior: "smooth" }); $("f-goal").focus(); };
@@ -795,7 +840,11 @@ document.querySelectorAll(".periodbtn").forEach(b => {
 });
 
 if (window.ethereum) {
-  window.ethereum.on("accountsChanged", () => location.reload());
+  window.ethereum.on("accountsChanged", (accts) => {
+    // Empty list = wallet dropped this site (e.g. after Disconnect): show the connect state instead of reloading.
+    if (!accts || !accts.length) { resetToDisconnected(); return; }
+    location.reload();
+  });
   window.ethereum.on("chainChanged", () => location.reload());
 }
 </script>
