@@ -39,6 +39,7 @@ I set weekly goals and drop them by week two. Putting money on the line, with a 
 2. Write the goal in a few words, fill in the referee, the penalty wallet, the number of weeks and the stake, and lock it. The goal line is stored on-chain so owner and referee agree on what counts.
 3. The referee confirms each week from the same page.
 4. Miss a week and that week's slice goes to the penalty wallet. Finish the goal and the rest comes back.
+5. Tap **Disconnect** next to your address to sign out; Stake also asks the wallet to drop its access where supported (MetaMask).
 
 ## Screenshots
 
